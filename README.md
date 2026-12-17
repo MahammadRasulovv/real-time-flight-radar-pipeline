@@ -262,13 +262,23 @@ Mövqe yoxdur və ya koordinatlar boş olan uçuşlar API nəticəsinə daxil ed
 
 ## Demo Skrinşotları
 
-Skrinşotları `docs/screenshots/` qovluğu altında saxlamaq tövsiyə olunur:
+### Leaflet Canlı Uçuş Xəritəsi
 
-- Metabase dashboard
-- Leaflet xəritəsi
-- Airflow yaşıl uçuş
-- Producer dayandırıldıqdan sonra Airflow qırmızı uçuş
-- `docker compose ps` çıxışı
+![Leaflet canlı uçuş xəritəsi](docs/leaflet%20map.png)
+
+### Metabase Dashboard
+
+![Metabase dashboard 1](docs/metabase-1.png)
+
+![Metabase dashboard 2](docs/metabase-2.png)
+
+### Apache Airflow
+
+![Airflow DAG run-ları](docs/airflow%20dagruns.png)
+
+### Docker Compose
+
+![Docker Compose servis statusu](docs/docker%20ps.png)
 
 ## Məhdudiyyətlər
 

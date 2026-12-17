@@ -27,3 +27,20 @@ CREATE TABLE IF NOT EXISTS flight_metrics_1min (
     avg_velocity     DOUBLE PRECISION,
     anomaly_count    INTEGER DEFAULT 0
 );
+
+-- Movqe tarixcesi (append-only): her teyyarenin her movqe hesabati ucun bir setir
+CREATE TABLE IF NOT EXISTS aircraft_positions (
+    icao24         VARCHAR(6)       NOT NULL,
+    time_position  TIMESTAMP        NOT NULL,
+    callsign       VARCHAR(8),
+    latitude       DOUBLE PRECISION NOT NULL,
+    longitude      DOUBLE PRECISION NOT NULL,
+    baro_altitude  DOUBLE PRECISION,
+    velocity       DOUBLE PRECISION,
+    true_track     DOUBLE PRECISION,
+    vertical_rate  DOUBLE PRECISION,
+    PRIMARY KEY (icao24, time_position)
+);
+
+CREATE INDEX IF NOT EXISTS idx_positions_time
+    ON aircraft_positions (time_position);

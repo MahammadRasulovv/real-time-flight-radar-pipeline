@@ -49,13 +49,17 @@ with DAG(
         """,
     )
 
-    # Yoxlamalar ugursuz olsa da temizlik isleyir
+    # Musteqil task (asililiq yoxdur): yoxlamalardan biri dussə butun DAG run "Failed" olur
     cleanup_old_metrics = SQLExecuteQueryOperator(
         task_id="cleanup_old_metrics",
         conn_id=CONN_ID,
         sql="DELETE FROM flight_metrics_1min "
             "WHERE window_start < now() - interval '7 days';",
-        trigger_rule="all_done",
     )
 
-    [check_aircraft_fresh, check_metrics_fresh, check_coordinates] >> cleanup_old_metrics
+    cleanup_old_positions = SQLExecuteQueryOperator(
+        task_id="cleanup_old_positions",
+        conn_id=CONN_ID,
+        sql="DELETE FROM aircraft_positions "
+            "WHERE time_position < now() - interval '24 hours';",
+    )

@@ -145,17 +145,52 @@ def upsert_metrics(batch_df, batch_id):
     print(f"[metrics] batch {batch_id}: {len(data)} window upsert edildi",
           flush=True)
 
+# 3) aircraft_positions: movqe tarixcesi (append-only)
+def insert_positions(batch_df, batch_id):
+    rows = (batch_df
+            .filter(F.col("time_position").isNotNull()
+                    & F.col("latitude").isNotNull()
+                    & F.col("longitude").isNotNull()
+                    & (F.col("on_ground") == False))   # noqa: E712
+            .dropDuplicates(["icao24", "time_position"])
+            .collect())
+    if not rows:
+        return
+
+    data = [(r.icao24, r.time_position, r.callsign, r.latitude, r.longitude,
+             r.baro_altitude, r.velocity, r.true_track, r.vertical_rate)
+            for r in rows]
+    sql = """
+        INSERT INTO aircraft_positions
+            (icao24, time_position, callsign, latitude, longitude,
+             baro_altitude, velocity, true_track, vertical_rate)
+        VALUES %s
+        ON CONFLICT (icao24, time_position) DO NOTHING
+    """
+    template = ("(%s, to_timestamp(%s) AT TIME ZONE 'UTC', %s, %s, %s, "
+                "%s, %s, %s, %s)")
+    with psycopg2.connect(**PG) as conn, conn.cursor() as cur:
+        execute_values(cur, sql, data, template=template)
+    print(f"[positions] batch {batch_id}: {len(data)} movqe yoxlandi",
+          flush=True)
+
 
 q1 = (events.writeStream
       .foreachBatch(upsert_latest)
-      .option("checkpointLocation", "/opt/checkpoints/latest")
+      .option("checkpointLocation", "/opt/checkpoints/latest-v2")
       .trigger(processingTime="10 seconds")
       .start())
 
 q2 = (metrics.writeStream
       .outputMode("update")
       .foreachBatch(upsert_metrics)
-      .option("checkpointLocation", "/opt/checkpoints/metrics")
+      .option("checkpointLocation", "/opt/checkpoints/metrics-v2")
+      .trigger(processingTime="10 seconds")
+      .start())
+
+q3 = (events.writeStream
+      .foreachBatch(insert_positions)
+      .option("checkpointLocation", "/opt/checkpoints/positions")
       .trigger(processingTime="10 seconds")
       .start())
 

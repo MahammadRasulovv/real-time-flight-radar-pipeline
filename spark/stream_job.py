@@ -177,20 +177,20 @@ def insert_positions(batch_df, batch_id):
 
 q1 = (events.writeStream
       .foreachBatch(upsert_latest)
-      .option("checkpointLocation", "/opt/checkpoints/latest-v2")
+      .option("checkpointLocation", "/opt/checkpoints/latest-v3")
       .trigger(processingTime="10 seconds")
       .start())
 
 q2 = (metrics.writeStream
       .outputMode("update")
       .foreachBatch(upsert_metrics)
-      .option("checkpointLocation", "/opt/checkpoints/metrics-v2")
+      .option("checkpointLocation", "/opt/checkpoints/metrics-v3")
       .trigger(processingTime="10 seconds")
       .start())
 
 q3 = (events.writeStream
       .foreachBatch(insert_positions)
-      .option("checkpointLocation", "/opt/checkpoints/positions")
+      .option("checkpointLocation", "/opt/checkpoints/positions-v2")
       .trigger(processingTime="10 seconds")
       .start())
 

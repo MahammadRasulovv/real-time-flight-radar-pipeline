@@ -12,24 +12,69 @@
       background: rgba(20,20,20,.85); color: #fff; padding: 8px 14px;
       border-radius: 8px; font: 14px sans-serif;
     }
+    #replay {
+      position: absolute; top: 10px; left: 10px; z-index: 1000;
+      width: min(340px, calc(100vw - 48px)); padding: 12px;
+      border-radius: 8px; background: rgba(20,20,20,.9); color: #fff;
+      font: 14px sans-serif;
+    }
+    #replay[hidden] { display: none; }
+    #replay-header { display: flex; justify-content: space-between; gap: 12px; }
+    #replay h2 { margin: 0; font-size: 16px; }
+    #flight-id { display: block; margin-top: 4px; color: #bbb; font-size: 12px; }
+    #close-replay { border: 0; background: transparent; color: #fff; font-size: 20px; }
+    #flight-details {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px;
+      margin-top: 12px;
+    }
+    .detail-label { display: block; color: #aaa; font-size: 11px; }
+    .detail-value { display: block; margin-top: 2px; font-size: 13px; }
+    #history-summary { min-height: 18px; margin: 8px 0 0; font-size: 12px; }
     .leaflet-marker-icon { transition: transform 1s linear; }
   </style>
 </head>
 <body>
 <div id="map"></div>
 <div id="info">Yüklənir...</div>
+<section id="replay" hidden>
+  <div id="replay-header">
+    <div>
+      <h2 id="flight-title">Uçuş tarixçəsi</h2>
+      <span id="flight-id"></span>
+    </div>
+    <button id="close-replay" type="button" aria-label="Bağla">×</button>
+  </div>
+  <div id="flight-details">
+    <div><span class="detail-label">Ölkə</span><strong class="detail-value" id="detail-country">—</strong></div>
+    <div><span class="detail-label">Hündürlük</span><strong class="detail-value" id="detail-altitude">—</strong></div>
+    <div><span class="detail-label">Sürət</span><strong class="detail-value" id="detail-speed">—</strong></div>
+    <div><span class="detail-label">İstiqamət</span><strong class="detail-value" id="detail-track">—</strong></div>
+    <div><span class="detail-label">Şaquli sürət</span><strong class="detail-value" id="detail-vertical-rate">—</strong></div>
+    <div><span class="detail-label">Son yenilənmə</span><strong class="detail-value" id="detail-updated">—</strong></div>
+  </div>
+  <div id="history-summary" aria-live="polite">Trayektoriya yüklənir...</div>
+</section>
 <script>
   const map = L.map('map').setView([40.8, 48.0], 7);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     { attribution: '© OpenStreetMap' }).addTo(map);
 
   const markers = {};
+  let visibleAircraft = {};
+  let selectedAircraftId = null;
+  const replayPanel = document.getElementById('replay');
+  const flightTitle = document.getElementById('flight-title');
+  const flightId = document.getElementById('flight-id');
+  const historySummary = document.getElementById('history-summary');
+  let routeLine = null;
+  let routePoints = [];
+  let historyRequestId = 0;
 
-  const planeIcon = (angle) => L.divIcon({
+  const planeIcon = (angle, selected = false) => L.divIcon({
     className: '',
     html: `<svg width="28" height="28" viewBox="0 0 24 24"
                 style="transform: rotate(${angle}deg)">
-             <path fill="#f5c518" stroke="#222" stroke-width="0.8"
+             <path fill="${selected ? '#ff4d4d' : '#f5c518'}" stroke="#222" stroke-width="0.8"
                d="M12 2l2 7 8 4v2l-8-2v5l2 2v2l-4-1-4 1v-2l2-2v-5l-8 2v-2l8-4z"/>
            </svg>`,
     iconSize: [28, 28], iconAnchor: [14, 14]
@@ -40,9 +85,11 @@
       const res = await fetch('/api/aircraft');
       const data = await res.json();
       const seen = new Set();
+      const currentAircraft = {};
 
       data.forEach(a => {
         seen.add(a.icao24);
+        currentAircraft[a.icao24] = a;
         const pos = [a.latitude, a.longitude];
         const tip = `<b>${a.callsign || a.icao24}</b><br>
           Ölkə: ${a.origin_country || '-'}<br>
@@ -51,17 +98,27 @@
 
         if (markers[a.icao24]) {
           markers[a.icao24].setLatLng(pos)
-            .setIcon(planeIcon(a.true_track || 0))
+            .setIcon(planeIcon(a.true_track || 0,
+              a.icao24 === selectedAircraftId))
             .setTooltipContent(tip);
         } else {
-          markers[a.icao24] = L.marker(pos, { icon: planeIcon(a.true_track || 0) })
-            .bindTooltip(tip).addTo(map);
+          markers[a.icao24] = L.marker(pos, {
+            icon: planeIcon(a.true_track || 0, a.icao24 === selectedAircraftId)
+          })
+            .bindTooltip(tip).addTo(map)
+            .on('click', () => showHistory(visibleAircraft[a.icao24]));
         }
       });
 
       Object.keys(markers).forEach(id => {
         if (!seen.has(id)) { map.removeLayer(markers[id]); delete markers[id]; }
       });
+      visibleAircraft = currentAircraft;
+      if (selectedAircraftId && currentAircraft[selectedAircraftId]) {
+        const selectedAircraft = currentAircraft[selectedAircraftId];
+        updateFlightDetails(selectedAircraft);
+        appendCurrentPosition(selectedAircraft);
+      }
 
       document.getElementById('info').textContent =
         `Aktiv uçuşlar: ${data.length} · ${new Date().toLocaleTimeString()}`;
@@ -69,6 +126,128 @@
       document.getElementById('info').textContent = 'Xəta: data alınmadı';
     }
   }
+
+  function clearReplay() {
+    historyRequestId += 1;
+    if (routeLine) map.removeLayer(routeLine);
+    routeLine = null;
+    routePoints = [];
+  }
+
+  function updateHistorySummary() {
+    if (!routePoints.length) return;
+    const firstSeen = new Date(routePoints[0].time_position).toLocaleString();
+    const lastSeen = new Date(routePoints[routePoints.length - 1].time_position)
+      .toLocaleString();
+    historySummary.textContent =
+      `${routePoints.length} mövqe · ${firstSeen} — ${lastSeen}`;
+  }
+
+  function appendCurrentPosition(aircraft) {
+    if (!routeLine || !aircraft || aircraft.latitude == null
+        || aircraft.longitude == null) return;
+
+    const lastPoint = routePoints[routePoints.length - 1];
+    const positionChanged = !lastPoint
+      || Number(lastPoint.latitude) !== Number(aircraft.latitude)
+      || Number(lastPoint.longitude) !== Number(aircraft.longitude);
+    if (!positionChanged) return;
+
+    let timestamp = aircraft.time_position || aircraft.last_update;
+    let positionTime = Date.parse(timestamp);
+    const lastTime = lastPoint ? Date.parse(lastPoint.time_position) : -Infinity;
+    if (!Number.isFinite(positionTime)) return;
+    if (positionTime <= lastTime) {
+      timestamp = aircraft.last_update;
+      positionTime = Date.parse(timestamp);
+      if (!Number.isFinite(positionTime) || positionTime <= lastTime) return;
+    }
+
+    routePoints.push({
+      time_position: timestamp,
+      latitude: aircraft.latitude,
+      longitude: aircraft.longitude
+    });
+    const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+    while (routePoints.length
+        && Date.parse(routePoints[0].time_position) < cutoff) {
+      routePoints.shift();
+    }
+    routeLine.setLatLngs(routePoints.map(point =>
+      [point.latitude, point.longitude]));
+    updateHistorySummary();
+  }
+
+  function updateFlightDetails(aircraft) {
+    flightTitle.textContent = aircraft.callsign || aircraft.icao24;
+    flightId.textContent = aircraft.icao24;
+    document.getElementById('detail-country').textContent =
+      aircraft.origin_country || '—';
+    document.getElementById('detail-altitude').textContent =
+      aircraft.baro_altitude == null ? '—' : `${Math.round(aircraft.baro_altitude)} m`;
+    document.getElementById('detail-speed').textContent =
+      aircraft.velocity == null ? '—' : `${Math.round(aircraft.velocity * 3.6)} km/h`;
+    document.getElementById('detail-track').textContent =
+      aircraft.true_track == null ? '—' : `${Math.round(aircraft.true_track)}°`;
+    document.getElementById('detail-vertical-rate').textContent =
+      aircraft.vertical_rate == null ? '—' : `${aircraft.vertical_rate.toFixed(1)} m/s`;
+    document.getElementById('detail-updated').textContent =
+      aircraft.last_update ? new Date(aircraft.last_update).toLocaleString() : '—';
+  }
+
+  function setSelectedAircraft(icao24) {
+    selectedAircraftId = icao24;
+    Object.keys(visibleAircraft).forEach(id => {
+      const aircraft = visibleAircraft[id];
+      if (markers[id]) {
+        markers[id].setIcon(planeIcon(
+          aircraft.true_track || 0, id === selectedAircraftId));
+      }
+    });
+  }
+
+  async function showHistory(aircraft) {
+    if (!aircraft) return;
+    clearReplay();
+    const requestId = historyRequestId;
+    replayPanel.hidden = false;
+    setSelectedAircraft(aircraft.icao24);
+    updateFlightDetails(aircraft);
+    historySummary.textContent = 'Trayektoriya yüklənir...';
+    try {
+      const response = await fetch(
+        `/api/history/aircraft/${encodeURIComponent(aircraft.icao24)}?hours=24`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const points = await response.json();
+      if (requestId !== historyRequestId) return;
+      if (!points.length) {
+        historySummary.textContent = 'Son 24 saat üçün trayektoriya yoxdur.';
+        return;
+      }
+
+      routePoints = points;
+      const path = routePoints.map(p => [p.latitude, p.longitude]);
+      routeLine = L.polyline(path, {
+        color: '#6c2cff', weight: 4, opacity: 0.9
+      }).addTo(map);
+      appendCurrentPosition(visibleAircraft[aircraft.icao24]);
+      updateHistorySummary();
+      if (routePoints.length > 1) {
+        map.fitBounds(routeLine.getBounds(), { padding: [30, 30] });
+      }
+    } catch (error) {
+      if (requestId !== historyRequestId) return;
+      console.error('Trayektoriya yüklənmədi:', error);
+      clearReplay();
+      historySummary.textContent = 'Trayektoriyanı almaq mümkün olmadı.';
+    }
+  }
+
+  document.getElementById('close-replay').addEventListener('click', () => {
+    clearReplay();
+    setSelectedAircraft(null);
+    replayPanel.hidden = true;
+  });
 
   refresh();
   setInterval(refresh, 5000);

@@ -107,7 +107,7 @@ The Spark schema treats epoch values as 64-bit integers, numeric measurements as
 - Spark uses UTC session time and four shuffle partitions. Each query triggers approximately every 10 seconds.
 - The producer caches OAuth2 tokens until 30 seconds before expiry. If credentials are absent, it uses anonymous access; on HTTP 429 it waits 60 seconds before continuing.
 - `startingOffsets=earliest` applies when a query starts with a new checkpoint. Once a checkpoint exists, Spark resumes from its recorded offsets.
-- Checkpoints are stored in the `spark-checkpoints` volume (`latest-v2`, `metrics-v2`, and `positions`). Do not delete or reset them casually; they track Kafka offsets and query state.
+- Checkpoints are stored in the `spark-checkpoints` volume (`latest-v3`, `metrics-v3`, and `positions-v2`). Do not delete or reset them casually; they track Kafka offsets and query state. A new checkpoint starts a fresh Kafka read from the configured starting offset, so use one only when the old checkpoint is incompatible with the current topic.
 
 With the supplied `.env.example`, the bounding box covers 3.5° by 7° (24.5 square degrees). If the bounding variables are omitted, the producer code falls back to 38.0–42.5 latitude and 44.0–52.0 longitude (36 square degrees).
 
@@ -137,8 +137,10 @@ The three health checks use SQL expressions that raise an error when their condi
 |---|---|---|
 | `GET` | `/` | Serves the Leaflet map. |
 | `GET` | `/api/aircraft` | Returns current eligible aircraft from `aircraft_latest`. |
+| `GET` | `/api/history/aircraft/{icao24}?hours=24` | Returns ordered position samples for the selected aircraft's map trail. |
 
-The API response includes `icao24`, `callsign`, `origin_country`, latitude and longitude, altitude, velocity, track, and vertical rate. Aircraft without coordinates, not updated within two minutes, or explicitly marked on the ground are excluded.
+The API response includes `icao24`, `callsign`, `origin_country`, latitude and longitude, altitude, velocity, track, vertical rate, position time, and the last update time. Aircraft without coordinates, not updated within two minutes, or explicitly marked on the ground are excluded.
+Click a live aircraft marker to display its country, altitude, speed, direction, vertical speed, last update time, and solid-color trail from the last 24 hours. The trail extends when new positions arrive. The selected aircraft is highlighted on the map. Aircraft that are not currently on the map are not offered for selection. History is limited by the Airflow retention task.
 
 ### Metabase
 

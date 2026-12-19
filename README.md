@@ -219,6 +219,8 @@ docker compose stop
 docker compose down
 ```
 
+`docker compose down -v` Kafka, Spark checkpoint, Postgres və Metabase data-sının hamısını silir.
+
 `docker compose down -v` removes PostgreSQL data, Kafka data, Spark checkpoints, and Metabase state. Use it only when a full data reset is intended. Kafka data and Spark checkpoints must be reset together: deleting either one alone can make Spark's saved offsets incompatible with the topic. A full reset with `down -v` removes both, but also deletes the PostgreSQL and Metabase data.
 
 Kafka's `KAFKA_LOG_DIRS` is explicitly set to `/var/lib/kafka/data`, the target of the named `kafka-data` volume. Before this setting, the Apache Kafka image used `/tmp/kafka-logs`, which is not on a persistent volume. Existing deployments may therefore have broker data only in the current container; do not recreate that broker until its data/checkpoint state has been migrated or both Kafka data and Spark checkpoints are intentionally reset together.

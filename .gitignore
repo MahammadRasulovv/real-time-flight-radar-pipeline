@@ -4,3 +4,5 @@ __pycache__/
 *.pyc
 .vscode/
 *.log
+node_modules/
+web/dist/

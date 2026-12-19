@@ -101,7 +101,15 @@ services:
       postgres:
         condition: service_healthy
     restart: unless-stopped
-  
+
+  web:
+    build: ./web
+    ports:
+      - "8081:80"
+    depends_on:
+      - flight-map
+    restart: unless-stopped
+
   metabase:
     image: metabase/metabase:latest
     ports:

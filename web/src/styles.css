@@ -1,0 +1,58 @@
+:root {
+  --bg: #0b1220;
+  --panel: #111a2e;
+  --card: #16223b;
+  --text: #e6edf7;
+  --muted: #8aa0bf;
+  --accent: #4cc9f0;
+}
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+}
+
+.layout { display: flex; height: 100%; }
+.sidebar {
+  width: 320px;
+  flex: 0 0 320px;
+  background: var(--panel);
+  padding: 16px;
+  overflow-y: auto;
+  border-right: 1px solid #1f2b45;
+}
+.sidebar h1 { font-size: 20px; margin: 0 0 8px; }
+.sidebar h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 0 8px; }
+.map-wrap { flex: 1; position: relative; }
+.leaflet-container { height: 100%; width: 100%; background: var(--bg); }
+.leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9) saturate(0.7);
+}
+
+.leaflet-marker-icon.plane { transition: transform 1s linear; }
+.zooming .leaflet-marker-icon.plane { transition: none; }
+
+.status { font-size: 12px; padding: 4px 10px; border-radius: 999px; display: inline-block; margin-bottom: 14px; }
+.status.ok { background: #12392a; color: #6ee7a8; }
+.status.down { background: #4a1d1d; color: #ff9b9b; }
+
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.card { background: var(--card); border-radius: 10px; padding: 10px 12px; }
+.card .v { font-size: 22px; font-weight: 700; }
+.card .l { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.spark-empty, .hint { color: var(--muted); font-size: 13px; }
+
+.detail { background: var(--card); border-radius: 10px; padding: 12px; margin-top: 18px; }
+.detail-head { display: flex; justify-content: space-between; align-items: center; }
+.detail-head h2 { margin: 0; font-size: 18px; }
+.detail-head button { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 16px; }
+.detail dl { margin: 10px 0 0; }
+.detail .row { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid #1f2b45; font-size: 14px; }
+.detail dt { color: var(--muted); }
+.detail dd { margin: 0; font-weight: 600; }
+
+.legend { list-style: none; padding: 0; margin: 0; font-size: 13px; }
+.legend li { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+.legend .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }

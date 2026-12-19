@@ -60,7 +60,7 @@ def fetch_aircraft():
         cur.execute("""
             SELECT icao24, callsign, origin_country, latitude, longitude,
                    baro_altitude, velocity, true_track, vertical_rate,
-                   time_position AT TIME ZONE 'UTC' AS time_position,
+                   EXTRACT(EPOCH FROM time_position)::bigint AS time_position,
                    last_update AT TIME ZONE 'UTC' AS last_update
             FROM aircraft_latest
             WHERE last_update > now() - interval '2 minutes'

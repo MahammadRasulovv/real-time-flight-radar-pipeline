@@ -302,7 +302,6 @@ This project uses the OpenSky Network REST API. API access, rate limits, and per
 .
 ├── app/
 │   ├── main.py
-│   ├── static/index.html
 │   ├── Dockerfile
 │   └── requirements.txt
 ├── dags/

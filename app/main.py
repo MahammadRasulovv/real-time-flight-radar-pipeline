@@ -8,7 +8,6 @@ from contextlib import contextmanager
 from fastapi import FastAPI, HTTPException, Path, Query
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import StreamingResponse
-from fastapi.staticfiles import StaticFiles
 from psycopg2.pool import ThreadedConnectionPool
 from psycopg2.extras import RealDictCursor
 
@@ -177,6 +176,3 @@ async def stream():
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
-
-
-app.mount("/", StaticFiles(directory="static", html=True), name="static")

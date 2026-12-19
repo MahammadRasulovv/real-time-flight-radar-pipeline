@@ -95,8 +95,6 @@ services:
       PG_DB: flights
       PG_USER: postgres
       PG_PASSWORD: postgres
-    ports:
-      - "8000:8000"
     depends_on:
       postgres:
         condition: service_healthy

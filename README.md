@@ -136,11 +136,18 @@ The three health checks use SQL expressions that raise an error when their condi
 | Method | Path | Behavior |
 |---|---|---|
 | `GET` | `/` | Serves the Leaflet map. |
+| `GET` | `/health` | Reports pipeline data freshness and `ok` / `stale` status. |
 | `GET` | `/api/aircraft` | Returns current eligible aircraft from `aircraft_latest`. |
+| `GET` | `/api/metrics` | Returns current flight KPIs and one-minute history from the last hour. |
+| `GET` | `/api/aircraft/{icao24}/trail?minutes=15` | Returns the aircraft's ordered position points from the last 1–120 minutes. |
+| `GET` | `/api/stream` | Streams aircraft and metrics snapshots over SSE every five seconds. |
 | `GET` | `/api/history/aircraft/{icao24}?hours=24` | Returns ordered position samples for the selected aircraft's map trail. |
+| `GET` | `/docs` | FastAPI's interactive Swagger API documentation. |
 
 The API response includes `icao24`, `callsign`, `origin_country`, latitude and longitude, altitude, velocity, track, vertical rate, position time, and the last update time. Aircraft without coordinates, not updated within two minutes, or explicitly marked on the ground are excluded.
 Click a live aircraft marker to display its country, altitude, speed, direction, vertical speed, last update time, and solid-color trail from the last 24 hours. The trail extends when new positions arrive. The selected aircraft is highlighted on the map. Aircraft that are not currently on the map are not offered for selection. History is limited by the Airflow retention task.
+
+The `/api/aircraft` response and Leaflet map remain unchanged. The metrics endpoint includes active aircraft, average altitude and speed, vertical-rate anomalies, and the previous hour's minute-level history. The trail endpoint reads `aircraft_positions`; its results grow as the stream captures new positions.
 
 ### Metabase
 
@@ -212,7 +219,13 @@ docker compose stop
 docker compose down
 ```
 
-`docker compose down -v` removes PostgreSQL data, Kafka data, Spark checkpoints, and Metabase state. Use it only when a full data reset is intended. If migrating an existing deployment to the named Kafka volume or recreating a Kafka topic, coordinate the broker data and Spark checkpoints; otherwise the saved Kafka offsets may no longer match the topic.
+`docker compose down -v` removes PostgreSQL data, Kafka data, Spark checkpoints, and Metabase state. Use it only when a full data reset is intended. Kafka data and Spark checkpoints must be reset together: deleting either one alone can make Spark's saved offsets incompatible with the topic. A full reset with `down -v` removes both, but also deletes the PostgreSQL and Metabase data.
+
+Kafka's `KAFKA_LOG_DIRS` is explicitly set to `/var/lib/kafka/data`, the target of the named `kafka-data` volume. Before this setting, the Apache Kafka image used `/tmp/kafka-logs`, which is not on a persistent volume. Existing deployments may therefore have broker data only in the current container; do not recreate that broker until its data/checkpoint state has been migrated or both Kafka data and Spark checkpoints are intentionally reset together.
+
+Spark checkpoints currently use `/opt/checkpoints/latest-v3`, `/opt/checkpoints/metrics-v3`, and `/opt/checkpoints/positions-v2` in the persistent `spark-checkpoints` volume. Changing a checkpoint path starts that query with a new checkpoint; with `startingOffsets=earliest`, it replays the available Kafka topic data. Expect additional processing batches during replay. PostgreSQL's conflict-aware writes make replay idempotent.
+
+The maintenance DAG retains `flight_metrics_1min` for seven days, which exceeds the six-hour minimum needed by Metabase cards querying the last 2–6 hours. Keep metric retention at six hours or longer if changing its cleanup policy.
 
 ### Diagnostics
 
@@ -247,6 +260,10 @@ If Spark reports that a Kafka partition offset changed, compare the topic state 
 
 ![Airflow DAG runs](docs/airflow%20dagruns.png)
 
+### FastAPI docs
+
+![FastAPI Swagger API documentation](docs/fastapi-docs.png)
+
 ### Docker Compose
 
 ![Docker Compose service status](docs/docker%20ps.png)
@@ -267,7 +284,7 @@ If Spark reports that a Kafka partition offset changed, compare the topic state 
 
 ## Future Work
 
-- Add a health endpoint and automated tests for the producer and API.
+- Add automated tests for the producer and API.
 - Version database schema changes instead of relying only on first-start initialization.
 - Export Metabase dashboard definitions so they can be reviewed and recreated.
 - Add configurable position retention and, if required, expose a per-aircraft trail endpoint.
